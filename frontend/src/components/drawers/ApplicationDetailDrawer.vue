@@ -56,6 +56,7 @@ import {
   Link as LinkIcon,
 } from 'lucide-vue-next'
 import { renderEmailBody } from '../../utils/emailRenderer'
+import { renderChatMarkdown } from '../../utils/markdownRenderer'
 import { getCurrencySymbol } from '../../utils/formatters'
 import { getFitScores } from '../../utils/fitScores'
 
@@ -1707,7 +1708,7 @@ function formatDate(isoStr) {
                           v-model="editingNoteText"
                           rows="3"
                           class="note-edit-textarea"
-                          placeholder="Update note..."
+                          placeholder="Update note... (Markdown supported)"
                           @keydown.esc.stop="cancelEditingEventNote"
                           @keydown.ctrl.enter.stop="saveEditingEventNote(event)"
                           @keydown.meta.enter.stop="saveEditingEventNote(event)"
@@ -1734,7 +1735,11 @@ function formatDate(isoStr) {
                           </button>
                         </div>
                       </div>
-                      <div v-else class="notes-body">{{ event.raw_payload.notes }}</div>
+                      <div
+                        v-else
+                        class="notes-body"
+                        v-html="renderChatMarkdown(event.raw_payload.notes)"
+                      ></div>
                     </div>
 
                     <div v-if="event.email_action_required" class="event-action-required">
@@ -4454,9 +4459,202 @@ function formatDate(isoStr) {
 
 .event-notes-card .notes-body {
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.5;
   color: var(--text-main);
-  white-space: pre-wrap;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.event-notes-card .notes-body :deep(p) {
+  margin: 0 0 0.45rem;
+}
+
+.event-notes-card .notes-body :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.event-notes-card .notes-body :deep(h1),
+.event-notes-card .notes-body :deep(h2),
+.event-notes-card .notes-body :deep(h3),
+.event-notes-card .notes-body :deep(h4) {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  color: var(--text-main);
+  line-height: 1.3;
+  margin: 0.65rem 0 0.3rem;
+}
+
+.event-notes-card .notes-body :deep(h1:first-child),
+.event-notes-card .notes-body :deep(h2:first-child),
+.event-notes-card .notes-body :deep(h3:first-child),
+.event-notes-card .notes-body :deep(h4:first-child) {
+  margin-top: 0;
+}
+
+.event-notes-card .notes-body :deep(h1) {
+  font-size: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 0.2rem;
+}
+
+.event-notes-card .notes-body :deep(h2) {
+  font-size: 13px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 0.15rem;
+}
+
+.event-notes-card .notes-body :deep(h3) {
+  font-size: 12.5px;
+}
+
+.event-notes-card .notes-body :deep(h4) {
+  font-size: 12px;
+}
+
+.event-notes-card .notes-body :deep(ul),
+.event-notes-card .notes-body :deep(ol) {
+  margin: 0.25rem 0 0.45rem;
+  padding-left: 1.25rem;
+}
+
+.event-notes-card .notes-body :deep(ul:last-child),
+.event-notes-card .notes-body :deep(ol:last-child) {
+  margin-bottom: 0;
+}
+
+.event-notes-card .notes-body :deep(ul) {
+  list-style-type: disc;
+}
+
+.event-notes-card .notes-body :deep(ol) {
+  list-style-type: decimal;
+}
+
+.event-notes-card .notes-body :deep(li) {
+  margin-bottom: 0.2rem;
+  line-height: 1.45;
+}
+
+.event-notes-card .notes-body :deep(li:last-child) {
+  margin-bottom: 0;
+}
+
+.event-notes-card .notes-body :deep(ul ul),
+.event-notes-card .notes-body :deep(ol ul) {
+  list-style-type: circle;
+  margin-top: 0.15rem;
+  margin-bottom: 0.15rem;
+}
+
+.event-notes-card .notes-body :deep(ol ol),
+.event-notes-card .notes-body :deep(ul ol) {
+  list-style-type: lower-alpha;
+  margin-top: 0.15rem;
+  margin-bottom: 0.15rem;
+}
+
+.event-notes-card .notes-body :deep(input[type='checkbox']) {
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.event-notes-card .notes-body :deep(strong) {
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.event-notes-card .notes-body :deep(em) {
+  font-style: italic;
+}
+
+.event-notes-card .notes-body :deep(code) {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius-xs);
+  background-color: var(--bg-card-hover);
+  border: 1px solid var(--border-color);
+  color: var(--primary);
+}
+
+.event-notes-card .notes-body :deep(pre) {
+  margin: 0.45rem 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  overflow-x: auto;
+}
+
+.event-notes-card .notes-body :deep(pre:last-child) {
+  margin-bottom: 0;
+}
+
+.event-notes-card .notes-body :deep(pre code) {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--text-main);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre;
+}
+
+.event-notes-card .notes-body :deep(blockquote) {
+  border-left: 2px solid var(--primary);
+  padding-left: 8px;
+  margin: 0.45rem 0;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.event-notes-card .notes-body :deep(blockquote p) {
+  margin-bottom: 0.25rem;
+}
+
+.event-notes-card .notes-body :deep(blockquote p:last-child) {
+  margin-bottom: 0;
+}
+
+.event-notes-card .notes-body :deep(a) {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color var(--transition-fast);
+}
+
+.event-notes-card .notes-body :deep(a:hover) {
+  color: var(--primary-hover);
+}
+
+.event-notes-card .notes-body :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.45rem 0;
+  font-size: 11.5px;
+}
+
+.event-notes-card .notes-body :deep(th),
+.event-notes-card .notes-body :deep(td) {
+  padding: 4px 8px;
+  border: 1px solid var(--border-color);
+  text-align: left;
+}
+
+.event-notes-card .notes-body :deep(th) {
+  background-color: var(--bg-surface-hover);
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.event-notes-card .notes-body :deep(tr:nth-child(even) td) {
+  background-color: var(--bg-card-hover);
+}
+
+.event-notes-card .notes-body :deep(hr) {
+  border: none;
+  border-top: 1px solid var(--border-color);
+  margin: 0.6rem 0;
 }
 
 .notes-form-group {

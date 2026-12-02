@@ -350,3 +350,76 @@ test('cover letter modal supports external Frontier prompt preparation and impor
   await page.getByTestId('cover-letter-frontier-import-btn').click()
   await expect(page.locator('.cl-textarea')).toHaveValue(importedLetter)
 })
+
+test('application drawer timeline notes render sanitized Markdown and support inline editing', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('DEMO MODE')).toBeVisible()
+  await expect(page.getByText('Staff Infrastructure Engineer - Core Platform')).toBeVisible()
+
+  // Seed a timeline event with Markdown + XSS payloads on the Stripe application
+  await page.evaluate(() => {
+    const raw = localStorage.getItem('jt_demo_db_v1')
+    if (!raw) return
+    const db = JSON.parse(raw)
+    const stripe = db.applications.find((a) => a.position?.includes('Staff Infrastructure Engineer'))
+    if (!stripe) return
+    const mdEvent = {
+      id: 'evt_md_note_test',
+      email_event_type: 'MANUAL_NOTE',
+      email_summary: 'Interview prep notes',
+      created_at: new Date().toISOString(),
+      raw_payload: {
+        notes: [
+          '## Round 2 Prep',
+          '',
+          '- Review **distributed consensus** and *raft*',
+          '- Check `idempotency_key` handling',
+          '',
+          '[Stripe Docs](https://stripe.com/docs) and [Bad Link](javascript:alert(1))',
+          '',
+          '<script>window.__xssTriggered = true</script><img src=x onerror="window.__xssTriggered=true">',
+        ].join('\n'),
+      },
+    }
+    stripe.events = [mdEvent, ...(stripe.events || [])]
+    localStorage.setItem('jt_demo_db_v1', JSON.stringify(db))
+  })
+  await page.reload()
+
+  await page.getByText('Staff Infrastructure Engineer - Core Platform').click()
+  const drawer = page.locator('.drawer-panel')
+  await expect(drawer).toBeVisible()
+
+  const notesBody = drawer.locator('.event-notes-card .notes-body').first()
+  await expect(notesBody).toBeVisible()
+
+  // Verify Markdown rendering
+  await expect(notesBody.locator('h2')).toHaveText('Round 2 Prep')
+  await expect(notesBody.locator('strong')).toHaveText('distributed consensus')
+  await expect(notesBody.locator('em')).toHaveText('raft')
+  await expect(notesBody.locator('code')).toHaveText('idempotency_key')
+  await expect(notesBody.locator('ul li')).toHaveCount(2)
+
+  // Verify safe external link attributes and blocked javascript: URL
+  const safeLink = notesBody.locator('a', { hasText: 'Stripe Docs' })
+  await expect(safeLink).toHaveAttribute('href', 'https://stripe.com/docs')
+  await expect(safeLink).toHaveAttribute('target', '_blank')
+  await expect(safeLink).toHaveAttribute('rel', 'noopener noreferrer')
+
+  const badLink = notesBody.locator('a', { hasText: 'Bad Link' })
+  await expect(badLink).toHaveAttribute('href', '#')
+
+  // Verify XSS payloads are stripped and never executed
+  await expect(notesBody.locator('script')).toHaveCount(0)
+  expect(await page.evaluate(() => Boolean(window.__xssTriggered))).toBe(false)
+
+  // Verify inline editor hint and re-rendering after save
+  await drawer.locator('.event-notes-card .btn-edit-note').first().click()
+  const editor = drawer.locator('.note-edit-textarea')
+  await expect(editor).toHaveAttribute('placeholder', /Markdown supported/i)
+  await editor.fill('### Updated\n\n- **Offer** discussion scheduled')
+  await drawer.locator('.note-edit-actions').getByRole('button', { name: 'Save' }).click()
+
+  await expect(notesBody.locator('h3')).toHaveText('Updated')
+  await expect(notesBody.locator('strong')).toHaveText('Offer')
+})
